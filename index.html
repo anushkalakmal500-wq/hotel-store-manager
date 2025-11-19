@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hotel Store Manager</title>
+<style>
+body{font-family:Arial;margin:0;background:#e9ecf7}
+.wrap{max-width:900px;margin:20px auto;padding:20px;text-align:center}
+.card{background:#fff;padding:18px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,0.1);margin-bottom:20px;display:inline-block;min-width:300px;width:100%}
+input, select{padding:12px;width:100%;border-radius:10px;border:1px solid #ccc;margin-top:10px;font-size:15px}
+button{padding:10px;width:100%;border:none;border-radius:10px;background:#4CAF50;color:white;font-size:16px;font-weight:600;margin-top:15px;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin-top:15px;table-layout:fixed;word-wrap:break-word;}
+th,td{padding:8px;border:1px solid #ddd;text-align:center;font-size:14px}
+th{background:#eef}
+td, th{width:12%}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+<h2>Hotel Store Manager</h2>
+
+<div class="card">
+  <div style="display:flex;gap:10px;margin-bottom:10px;">
+    <select id="departmentInput" style="flex:3"></select>
+    <input id="newDeptInput" placeholder="New Department" style="flex:2"/>
+    <button onclick="addDepartment()" style="flex:1;">Add Dept</button>
+  </div>
+
+  <select id="nameInput" onchange="checkAddNewItem()"></select>
+  <input type="text" id="newItemInput" placeholder="Enter new item name" style="display:none" />
+
+  <div style="display:flex;gap:10px;margin-top:10px">
+    <input id="qtyInput" type="number" placeholder="Qty" style="flex:2" />
+    
+    <select id="unitInput" style="flex:1"></select>
+    <input id="newUnitInput" placeholder="Add new unit" style="flex:1"/>
+    <button onclick="addUnit()" style="flex:1;">Add Unit</button>
+  </div>
+
+  <input id="priceInput" type="number" placeholder="Price (Rs.)" />
+  <input id="dateInput" type="date" />
+  <button onclick="addItem()">Add Item</button>
+</div>
+
+<div class="card">
+<h3>Saved Items</h3>
+<table id="itemsTable">
+  <thead>
+    <tr>
+      <th>Department</th>
+      <th>Item Name</th>
+      <th>Qty</th>
+      <th>Unit</th>
+      <th>Price (Rs.)</th>
+      <th>Total (Rs.)</th>
+      <th>Date</th>
+      <th>Delete</th>
+    </tr>
+  </thead>
+  <tbody id="itemsContainer"></tbody>
+</table>
+
+<h3>Total Amount: Rs <span id="totalAmount">0.00</span></h3>
+<button onclick="generatePDF()">Generate PDF</button>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+<script>
+let items = JSON.parse(localStorage.getItem('items')) || [];
+let savedItemNames = JSON.parse(localStorage.getItem('savedItemNames')) || [];
+let savedDepartments = JSON.parse(localStorage.getItem('savedDepartments')) || ["Main Kitchen","Staff Kitchen","Laundry","Store Room"];
+let savedUnits = JSON.parse(localStorage.getItem('units')) || ["kg","g","l","ml"];
+
+const departmentInput = document.getElementById("departmentInput");
+const nameInput = document.getElementById("nameInput");
+const newItemInput = document.getElementById("newItemInput");
+const qtyInput = document.getElementById("qtyInput");
+const unitInput = document.getElementById("unitInput");
+const newUnitInput = document.getElementById("newUnitInput");
+const priceInput = document.getElementById("priceInput");
+const dateInput = document.getElementById("dateInput");
+const itemsContainer = document.getElementById("itemsContainer");
+const totalAmount = document.getElementById("totalAmount");
+const newDeptInput = document.getElementById("newDeptInput");
+
+function saveLocal() {
+  localStorage.setItem('items', JSON.stringify(items));
+  localStorage.setItem('savedItemNames', JSON.stringify(savedItemNames));
+  localStorage.setItem('savedDepartments', JSON.stringify(savedDepartments));
+  localStorage.setItem('units', JSON.stringify(savedUnits));
+}
+
+function renderDepartments() {
+  departmentInput.innerHTML = "";
+  savedDepartments.forEach(dep => {
+    const opt = document.createElement("option");
+    opt.value = dep;
+    opt.text = dep;
+    departmentInput.add(opt);
+  });
+}
+
+function renderItemNames() {
+  const selected = nameInput.value;
+  nameInput.innerHTML = '<option disabled selected>Choose Item</option>';
+  savedItemNames.forEach(name => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.text = name;
+    nameInput.add(opt);
+  });
+  const addNewOpt = document.createElement("option");
+  addNewOpt.value = "__add_new__";
+  addNewOpt.text = "+ Add New Item";
+  nameInput.add(addNewOpt);
+  if(selected && selected !== "__add_new__") nameInput.value = selected;
+}
+
+function checkAddNewItem() {
+  newItemInput.style.display = nameInput.value === "__add_new__" ? "block" : "none";
+  if(nameInput.value === "__add_new__") newItemInput.focus();
+}
+
+function renderUnits() {
+  unitInput.innerHTML = "";
+  savedUnits.forEach(u => {
+    const opt = document.createElement("option");
+    opt.value = u;
+    opt.text = u;
+    unitInput.add(opt);
+  });
+}
+
+function addUnit() {
+  const unit = newUnitInput.value.trim();
+  if(!unit){ alert("Enter unit"); return; }
+  if(!savedUnits.includes(unit)){
+    savedUnits.push(unit);
+    renderUnits();
+    saveLocal();
+  }
+  newUnitInput.value = '';
+}
+
+function addDepartment() {
+  const newDept = newDeptInput.value.trim();
+  if(!newDept){ alert("Enter a department name"); return; }
+  if(!savedDepartments.includes(newDept)){
+    savedDepartments.push(newDept);
+    renderDepartments();
+    saveLocal();
+  }
+  newDeptInput.value = '';
+}
+
+function addItem() {
+  let name = nameInput.value;
+  if(name === "__add_new__"){
+    name = newItemInput.value.trim();
+    if(!name){ alert("Enter new item name"); return; }
+    if(!savedItemNames.includes(name)){
+      savedItemNames.push(name);
+      renderItemNames();
+    }
+    newItemInput.value = '';
+    newItemInput.style.display = 'none';
+  }
+
+  const dep = departmentInput.value;
+  const qty = parseFloat(qtyInput.value);
+  const unit = unitInput.value;
+  const price = parseFloat(priceInput.value);
+  const date = dateInput.value;
+
+  if(!name || !qty || !unit || !price || !date){ alert("Fill all fields including date"); return; }
+
+  items.push({ dep, name, qty, unit, price, date });
+  renderItems();
+  saveLocal();
+
+  nameInput.value = '';
+  qtyInput.value = '';
+  priceInput.value = '';
+  dateInput.value = '';
+}
+
+function renderItems() {
+  itemsContainer.innerHTML = "";
+  let total = 0;
+  items.forEach((i,index) => {
+    const rowTotal = i.qty * i.price;
+    total += rowTotal;
+    itemsContainer.innerHTML += `
+      <tr>
+        <td>${i.dep}</td>
+        <td>${i.name}</td>
+        <td>${i.qty}</td>
+        <td>${i.unit}</td>
+        <td>${i.price}</td>
+        <td>${rowTotal.toFixed(2)}</td>
+        <td>${i.date}</td>
+        <td><button onclick="deleteItem(${index})">X</button></td>
+      </tr>`;
+  });
+  totalAmount.innerText = total.toFixed(2);
+}
+
+function deleteItem(index) {
+  items.splice(index,1);
+  renderItems();
+  saveLocal();
+}
+
+function generatePDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const columns = ["Department","Item Name","Qty","Unit","Price (Rs.)","Total (Rs.)","Date"];
+  const rows = items.map(i => [
+    i.dep, i.name, i.qty, i.unit, i.price, (i.qty*i.price).toFixed(2), i.date
+  ]);
+
+  doc.autoTable({
+    head: [columns],
+    body: rows,
+    startY: 10,
+    theme: 'grid',
+  });
+
+  const total = items.reduce((sum,i)=> sum+i.qty*i.price,0);
+  doc.text(`Total Amount: Rs ${total.toFixed(2)}`, 10, doc.lastAutoTable.finalY + 10);
+  doc.save("store_items.pdf");
+}
+
+// Initialize
+renderDepartments();
+renderItemNames();
+renderUnits();
+renderItems();
+</script>
+
+</body>
+</html>
